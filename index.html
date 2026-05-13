@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Markdown 编辑器</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" id="hljs-light">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" id="hljs-dark" disabled>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.1/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #ffffff;
+            --bg-secondary: #f6f8fa;
+            --bg-editor: #ffffff;
+            --bg-preview: #ffffff;
+            --text-primary: #24292e;
+            --text-secondary: #586069;
+            --border-color: #e1e4e8;
+            --btn-bg: #2ea44f;
+            --btn-hover: #22863a;
+            --btn-text: #ffffff;
+            --shadow: 0 1px 3px rgba(0,0,0,0.12);
+            --toolbar-bg: #f6f8fa;
+            --hover-bg: #e1e4e8;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-editor: #0d1117;
+            --bg-preview: #0d1117;
+            --text-primary: #c9d1d9;
+            --text-secondary: #8b949e;
+            --border-color: #30363d;
+            --btn-bg: #238636;
+            --btn-hover: #2ea44f;
+            --btn-text: #ffffff;
+            --shadow: 0 1px 3px rgba(0,0,0,0.5);
+            --toolbar-bg: #161b22;
+            --hover-bg: #30363d;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 20px;
+            background: var(--toolbar-bg);
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: var(--shadow);
+        }
+
+        .toolbar h1 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-right: auto;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            background: var(--btn-bg);
+            color: var(--btn-text);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn:hover {
+            background: var(--btn-hover);
+        }
+
+        .btn-secondary {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: var(--hover-bg);
+        }
+
+        .theme-toggle {
+            width: 36px;
+            height: 36px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            transition: background 0.2s;
+        }
+
+        .theme-toggle:hover {
+            background: var(--hover-bg);
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .editor-section, .preview-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .section-header {
+            padding: 10px 20px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .editor {
+            flex: 1;
+            padding: 20px;
+            border: none;
+            resize: none;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            background: var(--bg-editor);
+            color: var(--text-primary);
+            outline: none;
+            overflow-y: auto;
+        }
+
+        .preview-section {
+            border-left: 1px solid var(--border-color);
+        }
+
+        .preview {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: var(--bg-preview);
+        }
+
+        .divider {
+            width: 4px;
+            background: var(--border-color);
+            cursor: col-resize;
+            transition: background 0.2s;
+        }
+
+        .divider:hover {
+            background: var(--btn-bg);
+        }
+
+        .preview h1, .preview h2, .preview h3, .preview h4, .preview h5, .preview h6 {
+            margin-top: 24px;
+            margin-bottom: 16px;
+            font-weight: 600;
+            line-height: 1.25;
+        }
+
+        .preview h1 { font-size: 2em; border-bottom: 1px solid var(--border-color); padding-bottom: 0.3em; }
+        .preview h2 { font-size: 1.5em; border-bottom: 1px solid var(--border-color); padding-bottom: 0.3em; }
+        .preview h3 { font-size: 1.25em; }
+        .preview h4 { font-size: 1em; }
+        .preview h5 { font-size: 0.875em; }
+        .preview h6 { font-size: 0.85em; color: var(--text-secondary); }
+
+        .preview p {
+            margin-bottom: 16px;
+            line-height: 1.6;
+        }
+
+        .preview a {
+            color: #0366d6;
+            text-decoration: none;
+        }
+
+        .preview a:hover {
+            text-decoration: underline;
+        }
+
+        [data-theme="dark"] .preview a {
+            color: #58a6ff;
+        }
+
+        .preview code {
+            padding: 0.2em 0.4em;
+            margin: 0;
+            font-size: 85%;
+            background: var(--bg-secondary);
+            border-radius: 3px;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        }
+
+        .preview pre {
+            padding: 16px;
+            overflow: auto;
+            line-height: 1.45;
+            background: var(--bg-secondary);
+            border-radius: 6px;
+            margin-bottom: 16px;
+        }
+
+        .preview pre code {
+            padding: 0;
+            background: transparent;
+            font-size: 100%;
+        }
+
+        .preview blockquote {
+            padding: 0 1em;
+            color: var(--text-secondary);
+            border-left: 4px solid var(--border-color);
+            margin-bottom: 16px;
+        }
+
+        .preview ul, .preview ol {
+            padding-left: 2em;
+            margin-bottom: 16px;
+        }
+
+        .preview li {
+            margin-bottom: 4px;
+        }
+
+        .preview table {
+            border-spacing: 0;
+            border-collapse: collapse;
+            margin-bottom: 16px;
+            width: 100%;
+        }
+
+        .preview table th, .preview table td {
+            padding: 6px 13px;
+            border: 1px solid var(--border-color);
+        }
+
+        .preview table th {
+            font-weight: 600;
+            background: var(--bg-secondary);
+        }
+
+        .preview img {
+            max-width: 100%;
+        }
+
+        .preview hr {
+            height: 2px;
+            margin: 24px 0;
+            background-color: var(--border-color);
+            border: none;
+        }
+
+        #fileInput {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <h1>Markdown 编辑器</h1>
+        <button class="btn" onclick="openFile()">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M3.75 1.5a.25.25 0 00-.25.25v11.5c0 .138.112.25.25.25h8.5a.25.25 0 00.25-.25V6H9.75A1.75 1.75 0 018 4.25V1.5H3.75zm5.75.56v2.19c0 .138.112.25.25.25h2.19L9.5 2.06zM2.5 1.5v11.5c0 .966.784 1.75 1.75 1.75h8.5A1.75 1.75 0 0014.5 13V6a1.5 1.5 0 00-.44-1.06l-3.5-3.5A1.5 1.5 0 009.5 1H4.25c-.966 0-1.75.784-1.75 1.75z"/>
+            </svg>
+            打开文件
+        </button>
+        <button class="btn btn-secondary" onclick="saveFile()">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M8.177.677l2.896 2.896a.25.25 0 01-.177.427H8.75v1.25a.75.75 0 01-1.5 0V4H5.104a.25.25 0 01-.177-.427L7.823.677a.25.25 0 01.354 0zM7.25 4.75v5.5a.75.75 0 001.5 0v-5.5h2.476a.25.25 0 01.177.427l-2.896 2.896a.25.25 0 01-.354 0L4.597 10.677a.25.25 0 01.177-.427h2.476zM3.75 9.5a.25.25 0 00-.25.25v3.5c0 .966.784 1.75 1.75 1.75h5c.966 0 1.75-.784 1.75-1.75v-3.5a.25.25 0 00-.25-.25h-7.5z"/>
+            </svg>
+            保存文件
+        </button>
+        <button class="theme-toggle" onclick="toggleTheme()" title="切换主题" id="themeBtn">🌙</button>
+        <input type="file" id="fileInput" accept=".md,.markdown,.txt" onchange="handleFileOpen(event)">
+    </div>
+
+    <div class="container">
+        <div class="editor-section">
+            <div class="section-header">Markdown 输入</div>
+            <textarea class="editor" id="editor" placeholder="在此输入 Markdown 内容..."></textarea>
+        </div>
+        <div class="divider" id="divider"></div>
+        <div class="preview-section">
+            <div class="section-header">实时预览</div>
+            <div class="preview" id="preview"></div>
+        </div>
+    </div>
+
+    <script>
+        const editor = document.getElementById('editor');
+        const preview = document.getElementById('preview');
+        const fileInput = document.getElementById('fileInput');
+        const themeBtn = document.getElementById('themeBtn');
+        const divider = document.getElementById('divider');
+
+        marked.setOptions({
+            highlight: function(code, lang) {
+                if (lang && hljs.getLanguage(lang)) {
+                    try {
+                        return hljs.highlight(code, { language: lang }).value;
+                    } catch (e) {}
+                }
+                return hljs.highlightAuto(code).value;
+            },
+            breaks: true,
+            gfm: true
+        });
+
+        function updatePreview() {
+            const markdown = editor.value;
+            preview.innerHTML = marked.parse(markdown);
+        }
+
+        editor.addEventListener('input', updatePreview);
+
+        function openFile() {
+            fileInput.click();
+        }
+
+        function handleFileOpen(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                editor.value = e.target.result;
+                updatePreview();
+            };
+            reader.readAsText(file);
+            fileInput.value = '';
+        }
+
+        function saveFile() {
+            const content = editor.value;
+            const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'document.md';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const currentTheme = html.getAttribute('data-theme');
+            const hljsLight = document.getElementById('hljs-light');
+            const hljsDark = document.getElementById('hljs-dark');
+
+            if (currentTheme === 'dark') {
+                html.removeAttribute('data-theme');
+                themeBtn.textContent = '🌙';
+                hljsLight.disabled = false;
+                hljsDark.disabled = true;
+                localStorage.setItem('theme', 'light');
+            } else {
+                html.setAttribute('data-theme', 'dark');
+                themeBtn.textContent = '☀️';
+                hljsLight.disabled = true;
+                hljsDark.disabled = false;
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+
+        const savedTheme = localStorage.getItem('theme');
+        if (savedTheme === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            themeBtn.textContent = '☀️';
+            document.getElementById('hljs-light').disabled = true;
+            document.getElementById('hljs-dark').disabled = false;
+        }
+
+        let isResizing = false;
+        divider.addEventListener('mousedown', function(e) {
+            isResizing = true;
+            document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
+        });
+
+        document.addEventListener('mousemove', function(e) {
+            if (!isResizing) return;
+
+            const container = document.querySelector('.container');
+            const rect = container.getBoundingClientRect();
+            const percentage = ((e.clientX - rect.left) / rect.width) * 100;
+
+            if (percentage > 20 && percentage < 80) {
+                document.querySelector('.editor-section').style.flex = `0 0 ${percentage}%`;
+                document.querySelector('.preview-section').style.flex = `0 0 ${100 - percentage}%`;
+            }
+        });
+
+        document.addEventListener('mouseup', function() {
+            if (isResizing) {
+                isResizing = false;
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+            }
+        });
+
+        const defaultMarkdown = `# 欢迎使用 Markdown 编辑器
+
+这是一个基于原生 HTML/JS 实现的 **Markdown 编辑器**。
+
+## 功能特性
+
+- 左侧编辑，右侧实时预览
+- 支持打开本地 .md 文件
+- 支持保存为 .md 文件
+- 代码语法高亮
+- 深色/浅色主题切换
+
+## 代码示例
+
+\`\`\`javascript
+function hello(name) {
+    console.log(\`Hello, \${name}!\`);
+    return true;
+}
+\`\`\`
+
+\`\`\`python
+def greet(name):
+    print(f"Hello, {name}!")
+    return True
+\`\`\`
+
+## 更多语法
+
+### 表格
+
+| 功能 | 状态 |
+|------|------|
+| 文件打开 | ✓ |
+| 文件保存 | ✓ |
+| 语法高亮 | ✓ |
+| 主题切换 | ✓ |
+
+### 引用
+
+> 生活就像一盒巧克力，你永远不知道下一块是什么味道。
+> —— 阿甘正传
+
+### 列表
+
+1. 第一项
+2. 第二项
+   - 子项 A
+   - 子项 B
+3. 第三项
+
+**粗体文本** 和 *斜体文本*
+
+[访问 GitHub](https://github.com)
+`;
+
+        editor.value = defaultMarkdown;
+        updatePreview();
+    </script>
+</body>
+</html>
